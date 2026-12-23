@@ -23,14 +23,14 @@ class ActivityLog extends Model
     /**
      * Helper untuk mencatat log dengan cepat.
      */
-    public static function log($action, $description = null)
+    public static function log(string $action, ?string $description = null): self
     {
         return self::create([
             'user_id' => auth()->id(),
             'action' => $action,
             'description' => $description,
-            'ip_address' => request()->ip(),
-            'user_agent' => request()->userAgent(),
+            'ip_address' => request()?->ip(),
+            'user_agent' => request()?->userAgent(),
         ]);
     }
 }

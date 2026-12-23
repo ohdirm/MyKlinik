@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Storage;
 
 class Doctor extends Model
 {
+    use HasFactory;
+
     protected $fillable = [
         'name',
         'specialization',
@@ -61,8 +65,8 @@ class Doctor extends Model
 
         $value = $this->specialization;
 
-        if (!isset($cache[$value])) {
-            $spec = \App\Models\Specialization::where('value', $value)->first();
+        if (! isset($cache[$value])) {
+            $spec = Specialization::where('value', $value)->first();
             $cache[$value] = $spec
                 ? $spec->label
                 : ucwords(strtolower(str_replace('_', ' ', $value)));
@@ -78,7 +82,7 @@ class Doctor extends Model
     {
         $titles = ['dr.', 'dr', 'sp.', 'sp', 'prof.', 'prof', 'dra.', 'dra', 'drs.', 'drs'];
         $words = collect(explode(' ', $this->name))
-            ->filter(fn ($w) => !in_array(strtolower(trim($w)), $titles))
+            ->filter(fn ($w) => ! in_array(strtolower(trim($w)), $titles))
             ->values();
 
         if ($words->isEmpty()) {
@@ -95,8 +99,8 @@ class Doctor extends Model
      */
     public function getPhotoUrlAttribute(): ?string
     {
-        if ($this->photo && \Illuminate\Support\Facades\Storage::disk('public')->exists($this->photo)) {
-            return asset('storage/' . $this->photo);
+        if ($this->photo && Storage::disk('public')->exists($this->photo)) {
+            return asset('storage/'.$this->photo);
         }
 
         // Check if photo column has a full URL or relative to public

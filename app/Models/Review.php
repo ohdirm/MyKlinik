@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Review extends Model
 {
+    use HasFactory;
+
     protected $fillable = [
         'user_id',
         'doctor_id',
@@ -73,21 +76,21 @@ class Review extends Model
         $reviews = self::where('status', 'published')->get();
         $total = $reviews->count();
         $average = $total > 0 ? round($reviews->avg('rating'), 1) : 0;
-        
+
         $distribution = [];
         for ($i = 5; $i >= 1; $i--) {
             $count = $reviews->where('rating', $i)->count();
             $percentage = $total > 0 ? round(($count / $total) * 100) : 0;
             $distribution[$i] = [
                 'count' => $count,
-                'percentage' => $percentage
+                'percentage' => $percentage,
             ];
         }
 
         return [
             'total' => $total,
             'average' => $average,
-            'distribution' => $distribution
+            'distribution' => $distribution,
         ];
     }
 }

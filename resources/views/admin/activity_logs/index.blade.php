@@ -36,12 +36,12 @@
                         </td>
                         <td class="px-8 py-5">
                             <div class="flex items-center gap-3">
-                                <div class="w-8 h-8 rounded-xl {{ $log->user->isSuperAdmin() ? 'bg-brand/10 text-brand' : 'bg-blue-100 dark:bg-blue-900/30 text-blue-600' }} flex items-center justify-center font-black text-[10px]">
-                                    {{ strtoupper(substr($log->user->name ?? '?', 0, 1)) }}
+                                <div class="w-8 h-8 rounded-xl {{ $log->user?->isSuperAdmin() ? 'bg-brand/10 text-brand' : ($log->user ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-600' : 'bg-gray-100 dark:bg-gray-800 text-gray-500') }} flex items-center justify-center font-black text-[10px]">
+                                    {{ strtoupper(substr($log->user->name ?? 'S', 0, 1)) }}
                                 </div>
                                 <div class="flex flex-col">
-                                    <span class="font-extrabold text-gray-800 dark:text-white leading-none mb-0.5">{{ $log->user->name ?? 'Unknown' }}</span>
-                                    <span class="text-[9px] uppercase tracking-tighter {{ $log->user->isSuperAdmin() ? 'text-brand' : 'text-blue-500' }} font-bold">{{ $log->user->isSuperAdmin() ? 'Super Admin' : 'Staff' }}</span>
+                                    <span class="font-extrabold text-gray-800 dark:text-white leading-none mb-0.5">{{ $log->user->name ?? 'Sistem' }}</span>
+                                    <span class="text-[9px] uppercase tracking-tighter {{ $log->user?->isSuperAdmin() ? 'text-brand' : ($log->user ? 'text-blue-500' : 'text-gray-400') }} font-bold">{{ $log->user?->isSuperAdmin() ? 'Super Admin' : ($log->user ? 'Staff' : 'Otomatis') }}</span>
                                 </div>
                             </div>
                         </td>

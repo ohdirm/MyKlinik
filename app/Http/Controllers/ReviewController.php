@@ -5,13 +5,16 @@ namespace App\Http\Controllers;
 use App\Models\Booking;
 use App\Models\Review;
 use App\Services\ProfanityService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
 
 class ReviewController extends Controller
 {
     public function __construct(protected ProfanityService $profanityService) {}
-    public function create(Booking $booking)
+
+    public function create(Booking $booking): View|RedirectResponse
     {
         // Ensure the booking belongs to the logged-in user and is DONE
         if ($booking->user_id !== Auth::id()) {
@@ -38,10 +41,19 @@ class ReviewController extends Controller
         return view('patient.review-form', compact('booking'));
     }
 
-    public function store(Request $request, Booking $booking)
+    public function store(Request $request, Booking $booking): RedirectResponse
     {
         if ($booking->user_id !== Auth::id() || $booking->status !== 'DONE') {
             abort(403);
+        }
+
+        $alreadyReviewed = Review::where('user_id', Auth::id())
+            ->where('booking_id', $booking->id)
+            ->exists();
+
+        if ($alreadyReviewed) {
+            return redirect()->route('patient.dashboard')
+                ->with('error', 'Anda sudah memberikan review untuk kunjungan ini.');
         }
 
         $validated = $request->validate([
