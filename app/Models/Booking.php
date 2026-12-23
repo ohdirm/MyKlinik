@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -10,6 +11,13 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Booking extends Model
 {
     use SoftDeletes;
+
+    /**
+     * Booking statuses that do not consume daily schedule quota.
+     *
+     * @var list<string>
+     */
+    public const NON_QUOTA_STATUSES = ['REJECTED', 'CANCELLED', 'EXPIRED'];
 
     protected $fillable = [
         'booking_code',
@@ -66,6 +74,17 @@ class Booking extends Model
     }
 
     /**
+     * Scope bookings that consume daily schedule quota.
+     *
+     * @param  Builder<Booking>  $query
+     * @return Builder<Booking>
+     */
+    public function scopeCountsTowardQuota(Builder $query): Builder
+    {
+        return $query->whereNotIn('status', self::NON_QUOTA_STATUSES);
+    }
+
+    /**
      * Get status badge CSS class.
      */
     public function getStatusBadgeClassAttribute(): string
@@ -83,11 +102,7 @@ class Booking extends Model
     }
 
     /**
-     * Menghitung estimasi kedatangan berdasarkan antrean.
-     * Asumsi 15 menit per pasien sejak jadwal dimulai.
-     */
-    /**
-     * Menghitung estimasi kedatangan statis (dari jadwal).
+     * Menghitung estimasi kedatangan statis berdasarkan antrean (asumsi 15 menit per pasien).
      */
     public function getStaticEstimatedTimeAttribute(): ?string
     {
@@ -95,7 +110,8 @@ class Booking extends Model
             return null;
         }
 
-        $startTime = Carbon::createFromTimeString($this->schedule->start_time, 'Asia/Jakarta');
+        $timezone = config('app.timezone', 'Asia/Jakarta');
+        $startTime = Carbon::createFromTimeString($this->schedule->start_time, $timezone);
         $minutesToAdd = ($this->queue_number - 1) * 15;
 
         return $startTime->addMinutes($minutesToAdd)->format('H:i');
@@ -106,9 +122,11 @@ class Booking extends Model
      */
     public function getEstimatedTimeAttribute(): ?string
     {
-        if (! $this->schedule || ! $this->queue_number || in_array($this->status, ['DONE', 'REJECTED', 'CANCELLED'])) {
+        if (! $this->schedule || ! $this->queue_number || in_array($this->status, ['DONE', 'REJECTED', 'CANCELLED', 'EXPIRED'], true)) {
             return null;
         }
+
+        $timezone = config('app.timezone', 'Asia/Jakarta');
 
         // 1. Cek siapa yang SEDANG diperiksa oleh dokter ini hari ini
         $currentlyExamining = self::where('doctor_id', $this->doctor_id)
@@ -123,7 +141,7 @@ class Booking extends Model
 
         // 2. Jika ada yang sedang diperiksa, hitung selisih antrean dari yang sedang diperiksa
         if ($currentlyExamining && $this->queue_number > $currentlyExamining->queue_number) {
-            $baseTime = $currentlyExamining->updated_at; // Waktu mulai pemeriksaan
+            $baseTime = $currentlyExamining->updated_at->copy()->timezone($timezone);
             $diffCount = $this->queue_number - $currentlyExamining->queue_number;
 
             return $baseTime->addMinutes($diffCount * 15)->format('H:i');
@@ -145,11 +163,11 @@ class Booking extends Model
                 }
             }
 
-            $now = now();
-            $scheduleStart = Carbon::createFromTimeString($this->schedule->start_time, 'Asia/Jakarta')->setDateFrom($this->exam_date);
+            $now = now($timezone);
+            $scheduleStart = Carbon::createFromTimeString($this->schedule->start_time, $timezone)->setDateFrom($this->exam_date);
 
             // Gunakan mana yang lebih lambat: Waktu Jadwal atau Waktu Sekarang
-            $referenceTime = $now->gt($scheduleStart) ? $now : $scheduleStart;
+            $referenceTime = ($now->gt($scheduleStart) ? $now : $scheduleStart)->copy();
 
             $diffCount = $this->queue_number - $firstWaiting->queue_number;
 

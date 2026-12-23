@@ -214,20 +214,31 @@
                     </div>
 
                     {{-- Live Status Section --}}
-                    <div class="pt-6 border-t border-white/10">
+                    @php
+                        $initialDoctorStatuses = $doctorStatuses->map(function ($ds) {
+                            return [
+                                'id' => $ds->doctor_id,
+                                'name' => $ds->doctor->name ?? '-',
+                                'current_status' => $ds->current_status ?? 'AVAILABLE',
+                                'current_queue_number' => $ds->current_queue_number,
+                                'status_label' => $ds->status_label ?? 'Tersedia',
+                                'status_badge_class' => $ds->status_badge_class ?? 'bg-green-100 text-green-800',
+                            ];
+                        })->values();
+                    @endphp
+                    <div class="pt-6 border-t border-white/10" x-data="liveDoctorStatuses()" x-init="startPolling()">
                         <h3 class="text-xs font-black uppercase tracking-[0.2em] mb-4 flex items-center gap-2">
                             <span class="w-2 h-2 rounded-full bg-green-400 animate-ping"></span>
                             Status Dokter (Live)
                         </h3>
                         <div class="space-y-2">
-                            @foreach($doctorStatuses as $ds)
-                                <div class="flex items-center justify-between bg-white/5 rounded-xl px-4 py-3 hover:bg-white/10 transition-colors">
-                                    <span class="text-xs font-bold truncate max-w-[140px]">{{ $ds->doctor->name ?? '-' }}</span>
-                                    <span class="text-[9px] font-black px-2 py-0.5 rounded-full {{ $ds->status_badge_class }}">
-                                        {{ $ds->status_label }}
-                                    </span>
+                            <template x-for="doctor in doctors" :key="doctor.id">
+                                <div class="flex items-center justify-between gap-2 bg-white/5 rounded-xl px-4 py-3 hover:bg-white/10 transition-colors">
+                                    <span class="text-xs font-bold truncate max-w-[140px]" x-text="doctor.name"></span>
+                                    <span class="text-[9px] font-black px-2 py-0.5 rounded-full shrink-0" :class="doctor.status_badge_class" x-text="doctor.status_label"></span>
                                 </div>
-                            @endforeach
+                            </template>
+                            <p x-show="doctors.length === 0" class="text-center py-3 text-white/50 italic text-xs" style="display: none;">Belum ada data status dokter.</p>
                         </div>
                         <p class="text-[10px] text-white/40 mt-4 text-center">Status diperbarui otomatis setiap 30 detik.</p>
                     </div>
@@ -240,3 +251,42 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    function liveDoctorStatuses() {
+        return {
+            doctors: @json($initialDoctorStatuses),
+            pollTimer: null,
+            startPolling() {
+                this.fetchStatuses();
+                this.pollTimer = setInterval(() => this.fetchStatuses(), 30000);
+            },
+            destroy() {
+                if (this.pollTimer) {
+                    clearInterval(this.pollTimer);
+                }
+            },
+            async fetchStatuses() {
+                try {
+                    const response = await fetch('{{ route('api.doctor-status', [], false) }}', {
+                        headers: { 'Accept': 'application/json' },
+                        credentials: 'same-origin',
+                    });
+
+                    if (!response.ok) {
+                        return;
+                    }
+
+                    const data = await response.json();
+                    if (Array.isArray(data)) {
+                        this.doctors = data;
+                    }
+                } catch (error) {
+                    console.warn('Gagal memperbarui status dokter.');
+                }
+            },
+        };
+    }
+</script>
+@endpush

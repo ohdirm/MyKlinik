@@ -53,7 +53,7 @@ class BookingController extends Controller
             'gender' => ['required', 'in:L,P'],
             'doctor_id' => ['required', 'exists:doctors,id'],
             'schedule_id' => ['required', 'exists:schedules,id'],
-            'exam_date' => ['required', 'date', 'after_or_equal:today'],
+            'exam_date' => ['required', 'date', 'after_or_equal:'.now(config('app.timezone'))->toDateString()],
             'address' => ['required', 'string'],
             'province' => ['required', 'string'],
             'district' => ['required', 'string'],
@@ -82,7 +82,7 @@ class BookingController extends Controller
             $schedule = Schedule::findOrFail($validated['schedule_id']);
             $currentCount = Booking::where('schedule_id', $validated['schedule_id'])
                 ->where('exam_date', $validated['exam_date'])
-                ->whereIn('status', ['PENDING', 'CONFIRMED'])
+                ->countsTowardQuota()
                 ->lockForUpdate()
                 ->count();
 
@@ -112,17 +112,20 @@ class BookingController extends Controller
                 'user_id' => null,
             ]));
 
-            $booking->load('doctor', 'schedule');
+            $booking->load('doctor', 'schedule', 'user');
 
             // Log Activity
             ActivityLog::log('Pendaftaran Walk-in', "Mendaftarkan pasien {$booking->patient_name} ({$booking->booking_code}) secara langsung.");
 
-            // Send confirmation email automatically
-            try {
-                Mail::to($booking->email ?? 'no-reply@myklinik.com')
-                    ->send(new BookingConfirmed($booking));
-            } catch (\Exception $e) {
-                // Log error but continue
+            // Send confirmation email only when a valid recipient email exists
+            $recipientEmail = $booking->user?->email;
+            if (is_string($recipientEmail) && filter_var($recipientEmail, FILTER_VALIDATE_EMAIL)) {
+                try {
+                    Mail::to($recipientEmail)
+                        ->send(new BookingConfirmed($booking));
+                } catch (\Exception $e) {
+                    // Log error but continue
+                }
             }
 
             return response()->json([
@@ -135,19 +138,22 @@ class BookingController extends Controller
 
     public function confirm(int $id)
     {
-        $booking = Booking::with('doctor', 'schedule')->findOrFail($id);
+        $booking = Booking::with('doctor', 'schedule', 'user')->findOrFail($id);
         $booking->update(['status' => 'CONFIRMED']);
 
         // Log Activity
         ActivityLog::log('Konfirmasi Booking', "Mengonfirmasi pesanan pasien {$booking->patient_name} ({$booking->booking_code}).");
 
-        // Send confirmation email automatically
+        // Send confirmation email only when a valid recipient email exists
         $emailSent = false;
-        try {
-            Mail::to($booking->user->email ?? $booking->email)->send(new BookingConfirmed($booking));
-            $emailSent = true;
-        } catch (\Exception $e) {
-            // Log error but continue
+        $recipientEmail = $booking->user?->email;
+        if (is_string($recipientEmail) && filter_var($recipientEmail, FILTER_VALIDATE_EMAIL)) {
+            try {
+                Mail::to($recipientEmail)->send(new BookingConfirmed($booking));
+                $emailSent = true;
+            } catch (\Exception $e) {
+                // Log error but continue
+            }
         }
 
         // Send in-app notification to patient

@@ -74,18 +74,18 @@ Route::middleware('auth.patient')->group(function () {
     Route::delete('/profile/family/{familyProfile}', [FamilyProfileController::class, 'destroy'])->name('profile.family.destroy');
 });
 
-// ── AJAX / JSON (publik) ──
+// ── AJAX / JSON (publik & admin) ──
 Route::prefix('api')->group(function () {
     Route::get('/doctors', [ApiController::class, 'doctors']);
     Route::get('/schedules/{id}', [ApiController::class, 'schedules']);
     Route::get('/doctor-capacities', [ApiController::class, 'doctorCapacities']);
-    Route::get('/doctor-status', [ApiController::class, 'doctorStatus']);
-    Route::post('/suggest-doctor', [ApiController::class, 'suggestDoctor'])->name('api.suggest-doctor');
+    Route::get('/doctor-status', [ApiController::class, 'doctorStatus'])->name('api.doctor-status');
+    Route::post('/suggest-doctor', [ApiController::class, 'suggestDoctor'])->middleware('throttle:60,1')->name('api.suggest-doctor');
     Route::get('/wilayah/provinces', [WilayahController::class, 'provinces']);
     Route::get('/wilayah/districts', [WilayahController::class, 'districts']);
     Route::get('/wilayah/subdistricts', [WilayahController::class, 'subDistricts']);
     Route::get('/wilayah/villages', [WilayahController::class, 'villages']);
-    Route::get('/pending-count', [ApiController::class, 'pendingCount']);
+    Route::get('/pending-count', [ApiController::class, 'pendingCount'])->middleware('auth.admin')->name('api.pending-count');
 });
 
 // ── AUTH ADMIN ──

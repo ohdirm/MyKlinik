@@ -7,6 +7,7 @@ use App\Models\Doctor;
 use App\Models\Schedule;
 use App\Models\Specialization;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -30,9 +31,9 @@ class ApiController extends Controller
             ->orderBy('day_of_week');
 
         if ($date) {
-            $query->withCount(['bookings as used_count' => function ($q) use ($date) {
+            $query->withCount(['bookings as used_count' => function (Builder $q) use ($date): void {
                 $q->where('exam_date', $date)
-                    ->whereNotIn('status', ['REJECTED', 'CANCELLED', 'EXPIRED']);
+                    ->countsTowardQuota();
             }]);
         }
 
@@ -65,16 +66,16 @@ class ApiController extends Controller
             return response()->json([]);
         }
 
-        $date = Carbon::parse($dateStr);
+        $date = Carbon::parse($dateStr, config('app.timezone'));
         $dayOfWeek = $date->dayOfWeek;
 
         $doctors = Doctor::where('is_active', true)
-            ->with(['schedules' => function ($q) use ($dayOfWeek) {
+            ->with(['schedules' => function ($q) use ($dayOfWeek): void {
                 $q->where('day_of_week', $dayOfWeek);
             }])
-            ->withCount(['bookings as total_used' => function ($q) use ($dateStr) {
+            ->withCount(['bookings as total_used' => function (Builder $q) use ($dateStr): void {
                 $q->where('exam_date', $dateStr)
-                    ->whereNotIn('status', ['REJECTED', 'CANCELLED', 'EXPIRED']);
+                    ->countsTowardQuota();
             }])
             ->get()
             ->map(function ($doctor) {
@@ -125,8 +126,8 @@ class ApiController extends Controller
             ]);
 
             $complaint = $request->complaint;
-            $dateStr = $request->date ?? now()->toDateString();
-            $date = Carbon::parse($dateStr);
+            $dateStr = $request->date ?? now(config('app.timezone'))->toDateString();
+            $date = Carbon::parse($dateStr, config('app.timezone'));
             $dayOfWeek = $date->dayOfWeek;
 
             // Match complaint to specialization
@@ -162,9 +163,9 @@ class ApiController extends Controller
             if ($suggestedDoctor) {
                 $schedules = Schedule::where('doctor_id', $suggestedDoctor->id)
                     ->where('day_of_week', $dayOfWeek)
-                    ->withCount(['bookings as used_count' => function ($q) use ($dateStr) {
+                    ->withCount(['bookings as used_count' => function (Builder $q) use ($dateStr): void {
                         $q->where('exam_date', $dateStr)
-                            ->whereNotIn('status', ['REJECTED', 'CANCELLED', 'EXPIRED']);
+                            ->countsTowardQuota();
                     }])
                     ->get()
                     ->map(function (Schedule $s) {
@@ -213,7 +214,7 @@ class ApiController extends Controller
     public function pendingCount()
     {
         try {
-            $count = Booking::whereDate('exam_date', now()->toDateString())
+            $count = Booking::whereDate('exam_date', now(config('app.timezone'))->toDateString())
                 ->where('status', 'PENDING')
                 ->count();
 

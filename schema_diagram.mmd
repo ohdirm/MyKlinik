@@ -1,0 +1,177 @@
+erDiagram
+    USERS {
+        bigint id PK
+        varchar name
+        varchar email UK
+        timestamp email_verified_at
+        varchar verification_code
+        varchar password
+        enum role "super_admin/admin/doctor/patient"
+        bigint doctor_id FK
+        varchar remember_token
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    DOCTORS {
+        bigint id PK
+        varchar name
+        varchar specialization
+        varchar photo
+        text bio
+        boolean is_active
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    SPECIALIZATIONS {
+        bigint id PK
+        varchar value UK
+        varchar label
+        json keywords
+        boolean is_default
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    SCHEDULES {
+        bigint id PK
+        bigint doctor_id FK
+        tinyint day_of_week
+        time start_time
+        time end_time
+        int max_patients
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    BOOKINGS {
+        bigint id PK
+        varchar booking_code UK
+        varchar patient_name
+        varchar nik
+        varchar phone
+        date birth_date
+        enum gender "L/P"
+        text address
+        varchar province
+        varchar district
+        varchar sub_district
+        varchar village
+        text complaint
+        bigint doctor_id FK
+        bigint schedule_id FK
+        date exam_date
+        int queue_number
+        enum status "PENDING/CONFIRMED/EXAMINING/REJECTED/DONE/CANCELLED/EXPIRED"
+        enum booking_source "ONLINE/WALK_IN"
+        text rejection_reason
+        bigint user_id FK
+        enum profile_type "self/family"
+        bigint family_profile_id FK
+        timestamp deleted_at
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    DOCTOR_STATUSES {
+        bigint id PK
+        bigint doctor_id FK "UNIQUE"
+        enum current_status "AVAILABLE/IN_EXAMINATION/NEXT_AVAILABLE/UNAVAILABLE"
+        int current_queue_number
+        timestamp updated_at
+    }
+
+    REVIEWS {
+        bigint id PK
+        bigint user_id FK
+        bigint doctor_id FK
+        bigint booking_id FK
+        enum type "clinic/doctor"
+        tinyint rating
+        text comment
+        enum status "pending/published/hidden"
+        boolean is_flagged
+        text moderation_note
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    PATIENT_PROFILES {
+        bigint id PK
+        bigint user_id FK "UNIQUE"
+        varchar nik
+        varchar full_name
+        date birth_date
+        enum gender "L/P"
+        varchar phone_number
+        text address
+        varchar province
+        varchar district
+        varchar sub_district
+        varchar village
+        varchar profile_photo
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    FAMILY_PROFILES {
+        bigint id PK
+        bigint user_id FK
+        varchar full_name
+        enum relationship "Ayah/Ibu/Anak/Saudara/Suami-Istri/Lainnya"
+        varchar nik
+        date birth_date
+        enum gender "L/P"
+        varchar phone_number
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    ACTIVITY_LOGS {
+        bigint id PK
+        bigint user_id FK
+        varchar action
+        text description
+        varchar ip_address
+        varchar user_agent
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    HOME_SLIDES {
+        bigint id PK
+        varchar image
+        text title
+        text desc
+        int order
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    NOTIFICATIONS {
+        uuid id PK
+        varchar type
+        varchar notifiable_type
+        bigint notifiable_id
+        text data
+        timestamp read_at
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    USERS ||--o| DOCTORS : "memiliki akun dokter"
+    USERS ||--|| PATIENT_PROFILES : "memiliki profil"
+    USERS ||--o{ FAMILY_PROFILES : "memiliki keluarga"
+    USERS ||--o{ BOOKINGS : "membuat booking"
+    USERS ||--o{ REVIEWS : "menulis review"
+    USERS ||--o{ ACTIVITY_LOGS : "mencatat aktivitas"
+
+    DOCTORS ||--o{ SCHEDULES : "memiliki jadwal"
+    DOCTORS ||--o{ BOOKINGS : "menerima booking"
+    DOCTORS ||--|| DOCTOR_STATUSES : "memiliki status"
+    DOCTORS ||--o{ REVIEWS : "menerima review"
+
+    SCHEDULES ||--o{ BOOKINGS : "digunakan di booking"
+    BOOKINGS ||--o| REVIEWS : "memiliki review"
+    BOOKINGS }o--o| FAMILY_PROFILES : "untuk anggota keluarga"

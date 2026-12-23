@@ -12,10 +12,18 @@ class CheckAdminAuth
     public function handle(Request $request, Closure $next): Response
     {
         if (! Auth::check()) {
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return response()->json(['message' => 'Unauthenticated.'], 401);
+            }
+
             return redirect()->route('admin.login')->with('error', 'Silakan login terlebih dahulu.');
         }
 
         if (! Auth::user()->isAdmin()) {
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return response()->json(['message' => 'Forbidden.'], 403);
+            }
+
             Auth::logout();
 
             return redirect()->route('admin.login')->with('error', 'Akun Anda tidak memiliki akses admin.');

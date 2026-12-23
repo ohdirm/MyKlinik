@@ -17,6 +17,10 @@ class BookingRequest extends FormRequest
      */
     public function rules(): array
     {
+        $timezone = config('app.timezone');
+        $today = now($timezone)->toDateString();
+        $maxDate = now($timezone)->addDays(14)->toDateString();
+
         return [
             'profile_type' => ['required', Rule::in(['self', 'family'])],
             'family_profile_id' => ['required_if:profile_type,family', 'nullable', 'exists:family_profiles,id'],
@@ -27,7 +31,7 @@ class BookingRequest extends FormRequest
             'gender' => ['required', 'in:L,P'],
             'doctor_id' => ['required', 'exists:doctors,id'],
             'schedule_id' => ['required', 'exists:schedules,id'],
-            'exam_date' => ['required', 'date', 'after_or_equal:today', 'before_or_equal:'.now()->addDays(14)->toDateString()],
+            'exam_date' => ['required', 'date', 'after_or_equal:'.$today, 'before_or_equal:'.$maxDate],
             'address' => ['required', 'string'],
             'province' => ['required', 'string'],
             'district' => ['required', 'string'],
@@ -45,7 +49,7 @@ class BookingRequest extends FormRequest
         return [
             'nik.digits' => 'NIK harus 16 digit.',
             'phone.regex' => 'Format nomor HP tidak valid (gunakan format internasional, contoh: +628123456789).',
-            'exam_date.after' => 'Tanggal periksa harus setelah hari ini.',
+            'exam_date.after_or_equal' => 'Tanggal periksa minimal hari ini.',
             'exam_date.before_or_equal' => 'Tanggal periksa maksimal 14 hari ke depan.',
             'doctor_id.exists' => 'Dokter tidak ditemukan.',
             'schedule_id.exists' => 'Jadwal tidak ditemukan.',

@@ -25,11 +25,12 @@ class ExpireOldBookings extends Command
     /**
      * Execute the console command.
      */
-    public function handle()
+    public function handle(): int
     {
-        $today = now()->startOfDay();
+        $today = now(config('app.timezone'))->toDateString();
 
-        $expiredBookings = Booking::where('exam_date', '<', $today)
+        $expiredBookings = Booking::with('user')
+            ->whereDate('exam_date', '<', $today)
             ->whereIn('status', ['PENDING', 'CONFIRMED', 'EXAMINING'])
             ->get();
 
@@ -38,7 +39,7 @@ class ExpireOldBookings extends Command
         if ($count === 0) {
             $this->info('No old bookings to expire.');
 
-            return;
+            return self::SUCCESS;
         }
 
         foreach ($expiredBookings as $booking) {
@@ -51,5 +52,7 @@ class ExpireOldBookings extends Command
         }
 
         $this->info("Successfully expired {$count} bookings.");
+
+        return self::SUCCESS;
     }
 }

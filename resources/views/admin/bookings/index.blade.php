@@ -25,7 +25,13 @@
 }" x-init="
     setInterval(async () => {
         try {
-            const res = await fetch('/api/pending-count');
+            const res = await fetch('{{ route('api.pending-count', [], false) }}', {
+                headers: { 'Accept': 'application/json' },
+                credentials: 'same-origin'
+            });
+            if (!res.ok) {
+                return;
+            }
             const data = await res.json();
             if (data.count > initialPendingCount) {
                 newBookingsCount = data.count - initialPendingCount;

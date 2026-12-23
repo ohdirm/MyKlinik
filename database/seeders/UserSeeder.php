@@ -11,12 +11,12 @@ class UserSeeder extends Seeder
 {
     public function run(): void
     {
-        // Admin
+        // Super Admin (akses penuh ke semua fitur termasuk Kelola Staff & Log Aktivitas)
         User::create([
             'name' => 'Administrator',
             'email' => 'admin@myklinik911.com',
             'password' => 'admin123',
-            'role' => 'admin',
+            'role' => 'super_admin',
             'email_verified_at' => now(),
         ]);
 

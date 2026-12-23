@@ -26,6 +26,8 @@ class ProfileController extends Controller
             $validated
         );
 
+        auth()->user()->update(['name' => $validated['full_name']]);
+
         return redirect()->route('profile.index')->with('success', 'Profile berhasil disimpan.');
     }
 

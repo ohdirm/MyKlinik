@@ -62,7 +62,7 @@ class BookingController extends Controller
             $schedule = Schedule::findOrFail($validated['schedule_id']);
             $currentCount = Booking::where('schedule_id', $validated['schedule_id'])
                 ->where('exam_date', $validated['exam_date'])
-                ->whereIn('status', ['PENDING', 'CONFIRMED'])
+                ->countsTowardQuota()
                 ->lockForUpdate()
                 ->count();
 
